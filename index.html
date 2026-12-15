@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fuel Tracker" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Multi-Vehicle Fuel & Maintenance Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+      --green: #10b981;
+      --danger: #ef4444;
+      --blue: #3b82f6;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(75px + env(safe-area-inset-bottom));
+    }
+    header {
+      padding: 12px 16px; background: var(--card); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 15;
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 1.15rem; }
+
+    /* Vehicle Sheet Switcher Bar */
+    .vehicle-bar {
+      display: flex; gap: 6px; overflow-x: auto; padding-top: 10px;
+      scrollbar-width: none; -ms-overflow-style: none;
+    }
+    .vehicle-bar::-webkit-scrollbar { display: none; }
+    .veh-pill {
+      background: var(--bg); color: var(--muted); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: 600;
+      white-space: nowrap; width: auto; margin: 0; cursor: pointer;
+    }
+    .veh-pill.active {
+      background: var(--accent); color: #451a03; border-color: var(--accent); font-weight: 700;
+    }
+    .veh-pill.add-btn {
+      background: var(--card-alt); color: var(--text); border-style: dashed;
+    }
+
+    .container { padding: 14px; max-width: 600px; margin: 0 auto; }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 14px;
+      margin-bottom: 14px; border: 1px solid var(--border);
+    }
+    .card h2 { margin: 0 0 12px 0; font-size: 1rem; color: var(--accent); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .stat-box { background: var(--bg); padding: 10px; border-radius: 10px; }
+    .stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .stat-val { font-size: 1.1rem; font-weight: 700; margin-top: 4px; }
+    .pos { color: var(--green); }
+    .warn { color: var(--accent); }
+    .neg { color: var(--danger); }
+
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin: 10px 0 4px; }
+    input, select {
+      width: 100%; padding: 11px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 16px;
+    }
+    .row-inline { display: flex; gap: 8px; align-items: center; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    button {
+      width: 100%; padding: 13px; border-radius: 10px; border: none;
+      background: var(--accent); color: #451a03; font-weight: 700; font-size: 1rem;
+      margin-top: 14px; cursor: pointer;
+    }
+    button:active { background: var(--accent-dark); }
+    button.secondary { background: var(--card-alt); color: var(--text); font-weight: 600; }
+    button.danger { background: rgba(239,68,68,0.15); color: var(--danger); padding: 6px 10px; width: auto; margin: 0; font-size: 0.8rem; }
+    button.icon-btn { background: var(--card-alt); color: var(--text); padding: 6px 10px; width: auto; margin: 0; font-size: 0.8rem; font-weight: 600; }
+    button.chip-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; width: auto; margin: 0; font-size: 0.75rem; font-weight: 600; border-radius: 8px; }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: var(--card);
+      border-top: 1px solid var(--border); display: flex;
+      padding-bottom: env(safe-area-inset-bottom); z-index: 20;
+    }
+    nav.bottom-nav button {
+      flex: 1; margin: 0; border-radius: 0; background: transparent; color: var(--muted);
+      font-size: 0.72rem; padding: 10px 2px; font-weight: 600;
+    }
+    nav.bottom-nav button.active { color: var(--accent); border-top: 2px solid var(--accent); }
+
+    .log-item {
+      border-bottom: 1px solid var(--border); padding: 10px 0;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .log-item:last-child { border-bottom: none; }
+    .badge {
+      display: inline-block; font-size: 0.7rem; padding: 2px 7px; border-radius: 6px;
+      background: var(--card-alt); color: var(--text); margin-right: 4px;
+    }
+    .badge.mpg { background: rgba(16,185,129,0.2); color: var(--green); }
+    .badge.ppm { background: rgba(59,130,246,0.2); color: #60a5fa; }
+    .badge.grade { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .alert-banner {
+      background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.4);
+      color: #fca5a5; padding: 10px 12px; border-radius: 10px; font-size: 0.82rem;
+      margin-bottom: 12px; display: none;
+    }
+    .alert-banner.warn-mode {
+      background: rgba(245,158,11,0.15); border-color: rgba(245,158,11,0.4); color: #fcd34d;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <h1>⛽ Fuel & Fleet Tracker</h1>
+    <div style="text-align:right;">
+      <div id="header-badge" style="font-size:0.8rem;color:var(--muted);">0 fill-ups</div>
+      <div id="sync-badge" style="font-size:0.72rem;color:var(--muted);">Local only</div>
+    </div>
+  </div>
+  <div class="vehicle-bar" id="vehicle-bar"></div>
+</header>
+
+<div class="container">
+
+  <!-- Due Date Alert Banner -->
+  <div id="due-alert-banner" class="alert-banner"></div>
+
+  <!-- TAB 1: LOG FUEL -->
+  <div id="tab-log" class="tab-content active">
+    <div class="card">
+      <h2 id="form-heading">Log Fill-Up</h2>
+      <div class="grid-2">
+        <div>
+          <label>Date</label>
+          <input type="date" id="in-date" />
+        </div>
+        <div>
+          <label>Location / Station</label>
+          <input type="text" id="in-location" placeholder="e.g. Plymouth" value="Plymouth" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Quantity of Fuel (l)</label>
+          <input type="number" step="0.01" id="in-litres" placeholder="0.00" oninput="previewMetrics()" />
+        </div>
+        <div>
+          <label>Cost (£)</label>
+          <input type="number" step="0.01" id="in-cost" placeholder="0.00" oninput="previewMetrics()" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Mileage (Odometer)</label>
+          <input type="number" step="0.1" id="in-odo" placeholder="e.g. 73000" oninput="previewMetrics()" />
+        </div>
+        <div>
+          <label>Fuel Grade</label>
+          <select id="in-grade">
+            <option value="E10 Unleaded">E10 Unleaded (95)</option>
+            <option value="E5 Super">E5 Super (97/99)</option>
+            <option value="Diesel">Diesel (B7)</option>
+            <option value="Premium Diesel">Premium Diesel</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Tank Fill Type</label>
+      <select id="in-full" onchange="previewMetrics()">
+        <option value="true">Full Tank (Calculate MPG)</option>
+        <option value="false">Partial Top-Up (Carry fuel forward)</option>
+      </select>
+
+      <!-- Live Calculation Preview matching Excel columns -->
+      <div class="grid-2" style="margin-top:12px;">
+        <div class="stat-box">
+          <div class="stat-label">Miles Driven</div>
+          <div class="stat-val" id="prev-miles">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">UK MPG / Cost per Mile</div>
+          <div class="stat-val pos" id="prev-mpg">—</div>
+        </div>
+      </div>
+
+      <button id="btn-save-log" onclick="saveLog()">Save Fuel Entry</button>
+      <button id="btn-cancel-edit" class="secondary" style="display:none;margin-top:8px;" onclick="cancelEdit()">Cancel Edit</button>
+    </div>
+
+    <div class="card">
+      <h2 id="recent-heading">Recent Fill-Ups</h2>
+      <div id="recent-list"></div>
+    </div>
+  </div>
+
+  <!-- TAB 2: SUMMARY & REMINDERS -->
+  <div id="tab-dash" class="tab-content">
+    <div class="card">
+      <h2 id="dash-rem-title">MOT, Tax & Service Status</h2>
+      <div class="grid-3" id="reminder-boxes"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="dash-veh-title">Vehicle Totals</h2>
+      <div class="grid-2">
+        <div class="stat-box">
+          <div class="stat-label">Total Fuel</div>
+          <div class="stat-val" id="stat-litres">0.0 L</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Total Cost</div>
+          <div class="stat-val" id="stat-cost">£0.00</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Overall Avg MPG</div>
+          <div class="stat-val pos" id="stat-mpg">0.0 MPG</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Avg Cost / Mile</div>
+          <div class="stat-val" id="stat-ppm">0.0p</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tracked Distance</div>
+          <div class="stat-val" id="stat-miles">0 mi</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Avg Price / Litre</div>
+          <div class="stat-val" id="stat-ppl">£0.000</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>All Vehicles Comparison</h2>
+      <table>
+        <thead>
+          <tr><th>Vehicle</th><th>Miles</th><th>Spend</th><th>Avg MPG</th><th>p/mi</th></tr>
+        </thead>
+        <tbody id="fleet-table"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 3: INTERROGATE / QUERY -->
+  <div id="tab-query" class="tab-content">
+    <div class="card">
+      <h2>🔍 Interrogate Vehicle Logs</h2>
+      <div class="preset-row">
+        <button class="chip-btn" onclick="applyPreset('this-month')">This Month</button>
+        <button class="chip-btn" onclick="applyPreset('last-month')">Last Month</button>
+        <button class="chip-btn" onclick="applyPreset('tax-year')">UK Tax Year</button>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Vehicle Scope</label>
+          <select id="q-veh" onchange="runQuery()"></select>
+        </div>
+        <div>
+          <label>Fuel Grade</label>
+          <select id="q-grade" onchange="runQuery()">
+            <option value="">All Grades</option>
+            <option value="E10 Unleaded">E10 Unleaded</option>
+            <option value="E5 Super">E5 Super</option>
+            <option value="Diesel">Diesel</option>
+            <option value="Premium Diesel">Premium Diesel</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Search Location or Odometer</label>
+      <input type="text" id="q-text" placeholder="e.g. Plymouth, 73000..." oninput="runQuery()" />
+
+      <div class="grid-2">
+        <div>
+          <label>From Date</label>
+          <input type="date" id="q-from" onchange="runQuery()" />
+        </div>
+        <div>
+          <label>To Date</label>
+          <input type="date" id="q-to" onchange="runQuery()" />
+        </div>
+      </div>
+
+      <div class="row-inline" style="margin-top:10px;">
+        <button class="secondary" style="margin-top:0;" onclick="resetQuery()">Reset</button>
+        <button class="secondary" style="margin-top:0;" onclick="exportFilteredCSV()">Export Results</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Filtered Totals (<span id="q-count">0</span> entries)</h2>
+      <div class="grid-2">
+        <div class="stat-box">
+          <div class="stat-label">Fuel Used</div>
+          <div class="stat-val" id="q-litres">0.0 L</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Fuel Cost</div>
+          <div class="stat-val" id="q-cost">£0.00</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Avg MPG</div>
+          <div class="stat-val pos" id="q-mpg">0.0 MPG</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Cost / Mile</div>
+          <div class="stat-val" id="q-ppm">0.0p</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Matching Fill-Ups</h2>
+      <div id="q-results"></div>
+    </div>
+  </div>
+
+  <!-- TAB 4: VEHICLES, REMINDERS & SYNC -->
+  <div id="tab-data" class="tab-content">
+    <div class="card">
+      <h2 id="veh-form-heading">🚗 Add / Edit Vehicle & Due Dates</h2>
+      <div class="grid-2">
+        <div>
+          <label>Vehicle Name / Reg</label>
+          <input type="text" id="veh-name-in" placeholder="e.g. VW Golf (AB12 CDE)" />
+        </div>
+        <div>
+          <label>Default Fuel Grade</label>
+          <select id="veh-grade-in">
+            <option value="E10 Unleaded">E10 Unleaded</option>
+            <option value="E5 Super">E5 Super</option>
+            <option value="Diesel">Diesel</option>
+            <option value="Premium Diesel">Premium Diesel</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div>
+          <label>MOT Due</label>
+          <input type="date" id="veh-mot-in" />
+        </div>
+        <div>
+          <label>Road Tax Due</label>
+          <input type="date" id="veh-tax-in" />
+        </div>
+        <div>
+          <label>Service Due</label>
+          <input type="date" id="veh-srv-in" />
+        </div>
+      </div>
+
+      <label>Service Due Mileage (optional)</label>
+      <input type="number" id="veh-srv-odo-in" placeholder="e.g. 80000" />
+
+      <button id="btn-save-veh" onclick="saveVehicleForm()">Add Vehicle</button>
+      <button id="btn-cancel-veh" class="secondary" style="display:none;margin-top:8px;" onclick="cancelEditVehicle()">Cancel Edit</button>
+
+      <div id="vehicle-manage-list" style="margin-top:14px;"></div>
+    </div>
+
+    <div class="card">
+      <h2>☁️ GitHub Gist Cloud Sync</h2>
+      <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">
+        Enter a dedicated Gist ID and Fine-Grained Token to sync your vehicles, reminders, and logs across devices.
+      </p>
+      <label>Gist ID</label>
+      <input type="text" id="sync-gist-id" placeholder="e.g. a1b2c3d4e5f6g7h8i9j0..." />
+      <label>GitHub Token (Gists Read/Write)</label>
+      <input type="password" id="sync-token" placeholder="github_pat_..." />
+      <div class="grid-2">
+        <button onclick="saveSyncSettings()">Save & Pull</button>
+        <button class="secondary" onclick="pushToGist()">Push to Cloud</button>
+      </div>
+      <div id="sync-status-detail" style="margin-top:10px;font-size:0.82rem;color:var(--muted);"></div>
+    </div>
+
+    <div class="card">
+      <h2>Import / Export Excel CSV</h2>
+      <p style="font-size:0.85rem;color:var(--muted);margin-top:0;">
+        Matches your workbook columns: <code>Date, Location, Quantity of Fuel (l), Cost (£), Mileage, Miles Driven, MPG, Cost per Mile</code>. Imports into the currently active vehicle.
+      </p>
+      <input type="file" id="csv-file" accept=".csv, text/csv, application/vnd.ms-excel, text/plain" />
+      <button onclick="importCSV()">Import CSV into Active Vehicle</button>
+      <button class="secondary" onclick="exportActiveVehicleCSV()">Download Active Vehicle CSV</button>
+      <button class="secondary" onclick="exportAllVehiclesCSV()">Download All Vehicles CSV</button>
+    </div>
+  </div>
+
+</div>
+
+<nav class="bottom-nav">
+  <button id="nav-log" class="active" onclick="switchTab('log', this)">⛽ Log</button>
+  <button id="nav-dash" onclick="switchTab('dash', this)">📊 Summary</button>
+  <button id="nav-query" onclick="switchTab('query', this)">🔍 Query</button>
+  <button id="nav-data" onclick="switchTab('data', this)">🚗 Vehicles</button>
+</nav>
+
+<script>
+  const LITRES_PER_UK_GALLON = 4.54609;
+  const GIST_FILENAME = 'fuel-tracker-data.json';
+  const GIST_API_BASE = 'https://' + 'api.' + 'github.com' + '/gists';
+
+  let vehicles = JSON.parse(localStorage.getItem('fuel_vehicles') || 'null') || [
+    { id: 'v1', name: 'Main Car', defaultGrade: 'E10 Unleaded', motDue: '', taxDue: '', serviceDue: '', serviceOdo: '' },
+    { id: 'v2', name: 'Second Vehicle', defaultGrade: 'Diesel', motDue: '', taxDue: '', serviceDue: '', serviceOdo: '' }
+  ];
+  let activeVehicleId = localStorage.getItem('fuel_active_veh') || vehicles[0].id;
+  let logs = JSON.parse(localStorage.getItem('fuel_logs') || '[]');
+  let filteredLogs = [];
+  let editingId = null;
+  let editingVehId = null;
+
+  document.getElementById('in-date').valueAsDate = new Date();
+  document.getElementById('sync-gist-id').value = localStorage.getItem('fuel_gist_id') || '';
+  document.getElementById('sync-token').value = localStorage.getItem('fuel_github_token') || '';
+
+  /* ---------- VEHICLE SHEET & REMINDER MANAGEMENT ---------- */
+  function selectVehicle(id) {
+    activeVehicleId = id;
+    localStorage.setItem('fuel_active_veh', id);
+    if (editingId) cancelEdit();
+    const v = vehicles.find(x => x.id === id);
+    if (v && v.defaultGrade) {
+      document.getElementById('in-grade').value = v.defaultGrade;
+    }
+    renderAll();
+  }
+
+  function promptAddVehicle() {
+    switchTab('data', document.getElementById('nav-data'));
+    cancelEditVehicle();
+    document.getElementById('veh-name-in').focus();
+  }
+
+  function editVehicle(id) {
+    const v = vehicles.find(x => x.id === id);
+    if (!v) return;
+    editingVehId = id;
+    document.getElementById('veh-name-in').value = v.name || '';
+    document.getElementById('veh-grade-in').value = v.defaultGrade || 'E10 Unleaded';
+    document.getElementById('veh-mot-in').value = v.motDue || '';
+    document.getElementById('veh-tax-in').value = v.taxDue || '';
+    document.getElementById('veh-srv-in').value = v.serviceDue || '';
+    document.getElementById('veh-srv-odo-in').value = v.serviceOdo || '';
+
+    document.getElementById('veh-form-heading').textContent = `✏️ Edit ${v.name}`;
+    document.getElementById('btn-save-veh').textContent = 'Update Vehicle';
+    document.getElementById('btn-cancel-veh').style.display = 'block';
+    switchTab('data', document.getElementById('nav-data'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEditVehicle() {
+    editingVehId = null;
+    document.getElementById('veh-name-in').value = '';
+    document.getElementById('veh-grade-in').value = 'E10 Unleaded';
+    document.getElementById('veh-mot-in').value = '';
+    document.getElementById('veh-tax-in').value = '';
+    document.getElementById('veh-srv-in').value = '';
+    document.getElementById('veh-srv-odo-in').value = '';
+
+    document.getElementById('veh-form-heading').textContent = '🚗 Add / Edit Vehicle & Due Dates';
+    document.getElementById('btn-save-veh').textContent = 'Add Vehicle';
+    document.getElementById('btn-cancel-veh').style.display = 'none';
+  }
+
+  function saveVehicleForm() {
+    const name = document.getElementById('veh-name-in').value.trim();
+    if (!name) return alert('Please enter a vehicle name.');
+
+    const payload = {
+      name,
+      defaultGrade: document.getElementById('veh-grade-in').value,
+      motDue: document.getElementById('veh-mot-in').value,
+      taxDue: document.getElementById('veh-tax-in').value,
+      serviceDue: document.getElementById('veh-srv-in').value,
+      serviceOdo: parseFloat(document.getElementById('veh-srv-odo-in').value) || ''
+    };
+
+    if (editingVehId !== null) {
+      const idx = vehicles.findIndex(v => v.id === editingVehId);
+      if (idx !== -1) vehicles[idx] = { ...vehicles[idx], ...payload };
+      cancelEditVehicle();
+    } else {
+      const newVeh = { id: 'v_' + Date.now(), ...payload };
+      vehicles.push(newVeh);
+      activeVehicleId = newVeh.id;
+      localStorage.setItem('fuel_active_veh', activeVehicleId);
+      cancelEditVehicle();
+    }
+
+    const activeVeh = vehicles.find(v => v.id === activeVehicleId);
+    if (activeVeh && activeVeh.defaultGrade) {
+      document.getElementById('in-grade').value = activeVeh.defaultGrade;
+    }
+
+    persist();
+    renderAll();
+  }
+
+  function deleteVehicle(id) {
+    if (vehicles.length <= 1) return alert('You must keep at least one vehicle.');
+    const v = vehicles.find(x => x.id === id);
+    if (!confirm(`Delete "${v.name}" and all its logged fill-ups?`)) return;
+    if (editingVehId === id) cancelEditVehicle();
+    vehicles = vehicles.filter(x => x.id !== id);
+    logs = logs.filter(l => l.vehicleId !== id);
+    if (activeVehicleId === id) activeVehicleId = vehicles[0].id;
+    persist();
+    renderAll();
+  }
+
+  function getReminderStatus(dateStr) {
+    if (!dateStr) return { label: 'Not set', cls: '', days: null };
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const due = new Date(dateStr + 'T00:00:00');
+    const diffDays = Math.round((due - today) / (1000 * 60 * 60 * 24));
+
+    if (diffDays < 0) return { label: `Overdue (${Math.abs(diffDays)}d)`, cls: 'neg', days: diffDays };
+    if (diffDays === 0) return { label: 'Due Today!', cls: 'neg', days: 0 };
+    if (diffDays <= 30) return { label: `In ${diffDays} days`, cls: 'warn', days: diffDays };
+    return { label: dateStr, cls: 'pos', days: diffDays };
+  }
+
+  /* ---------- MPG & COST PER MILE ENGINE ---------- */
+  function computeVehicleLogs(vehicleId) {
+    const vLogs = logs
+      .filter(l => l.vehicleId === vehicleId)
+      .sort((a, b) => a.date.localeCompare(b.date) || a.odo - b.odo || a.id - b.id);
+
+    let lastOdo = null;
+    let pendingLitres = 0;
+    let pendingCost = 0;
+
+    const enriched = vLogs.map(entry => {
+      const odo = parseFloat(entry.odo) || 0;
+      const litres = parseFloat(entry.litres) || 0;
+      const cost = parseFloat(entry.cost) || 0;
+      const isFull = entry.full !== false;
+
+      let milesDriven = null;
+      let mpg = null;
+      let costPerMile = null;
+
+      if (lastOdo !== null && odo > lastOdo) {
+        milesDriven = odo - lastOdo;
+        const totalLitres = pendingLitres + litres;
+        const totalCost = pendingCost + cost;
+
+        if (isFull && totalLitres > 0) {
+          const gallons = totalLitres / LITRES_PER_UK_GALLON;
+          mpg = milesDriven / gallons;
+          costPerMile = totalCost / milesDriven;
+          pendingLitres = 0;
+          pendingCost = 0;
+          lastOdo = odo;
+        } else if (!isFull) {
+          pendingLitres += litres;
+          pendingCost += cost;
+        } else {
+          lastOdo = odo;
+        }
+      } else if (odo > 0 && lastOdo === null) {
+        lastOdo = odo;
+      }
+
+      return { ...entry, milesDriven, mpg, costPerMile };
+    });
+
+    return enriched.reverse();
+  }
+
+  function previewMetrics() {
+    const odo = parseFloat(document.getElementById('in-odo').value) || 0;
+    const litres = parseFloat(document.getElementById('in-litres').value) || 0;
+    const cost = parseFloat(document.getElementById('in-cost').value) || 0;
+
+    const existing = computeVehicleLogs(activeVehicleId)
+      .filter(x => x.id !== editingId && x.odo > 0);
+    const prevOdo = existing.length ? existing[0].odo : null;
+
+    const milesEl = document.getElementById('prev-miles');
+    const mpgEl = document.getElementById('prev-mpg');
+
+    if (prevOdo !== null && odo > prevOdo) {
+      const miles = odo - prevOdo;
+      milesEl.textContent = `${miles.toFixed(1)} mi`;
+      if (litres > 0) {
+        const mpg = miles / (litres / LITRES_PER_UK_GALLON);
+        const ppm = (cost / miles) * 100;
+        mpgEl.textContent = `${mpg.toFixed(1)} MPG • ${ppm.toFixed(1)}p/mi`;
+      } else {
+        mpgEl.textContent = 'Enter litres';
+      }
+    } else {
+      milesEl.textContent = prevOdo === null ? 'Baseline Odo' : '—';
+      mpgEl.textContent = '—';
+    }
+  }
+
+  /* ---------- FILL-UP CRUD OPERATIONS ---------- */
+  function saveLog() {
+    const entryData = {
+      vehicleId: activeVehicleId,
+      date: document.getElementById('in-date').value,
+      location: document.getElementById('in-location').value.trim() || 'Unknown',
+      litres: parseFloat(document.getElementById('in-litres').value) || 0,
+      cost: parseFloat(document.getElementById('in-cost').value) || 0,
+      odo: parseFloat(document.getElementById('in-odo').value) || 0,
+      grade: document.getElementById('in-grade').value,
+      full: document.getElementById('in-full').value === 'true'
+    };
+
+    if (editingId !== null) {
+      const idx = logs.findIndex(l => l.id === editingId);
+      if (idx !== -1) logs[idx] = { ...logs[idx], ...entryData };
+      cancelEdit();
+    } else {
+      logs.push({ id: Date.now(), ...entryData });
+      document.getElementById('in-litres').value = '';
+      document.getElementById('in-cost').value = '';
+      document.getElementById('in-odo').value = '';
+    }
+
+    persist();
+    renderAll();
+  }
+
+  function editLog(id) {
+    const item = logs.find(l => l.id === id);
+    if (!item) return;
+
+    activeVehicleId = item.vehicleId;
+    localStorage.setItem('fuel_active_veh', activeVehicleId);
+    editingId = id;
+
+    document.getElementById('in-date').value = item.date || '';
+    document.getElementById('in-location').value = item.location || '';
+    document.getElementById('in-litres').value = item.litres || '';
+    document.getElementById('in-cost').value = item.cost || '';
+    document.getElementById('in-odo').value = item.odo || '';
+    document.getElementById('in-grade').value = item.grade || 'E10 Unleaded';
+    document.getElementById('in-full').value = item.full === false ? 'false' : 'true';
+
+    document.getElementById('form-heading').textContent = '✏️ Edit Fuel Entry';
+    document.getElementById('btn-save-log').textContent = 'Update Fuel Entry';
+    document.getElementById('btn-cancel-edit').style.display = 'block';
+
+    switchTab('log', document.getElementById('nav-log'));
+    previewMetrics();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cancelEdit() {
+    editingId = null;
+    const activeVeh = vehicles.find(v => v.id === activeVehicleId);
+    document.getElementById('in-date').valueAsDate = new Date();
+    document.getElementById('in-litres').value = '';
+    document.getElementById('in-cost').value = '';
+    document.getElementById('in-odo').value = '';
+    document.getElementById('in-grade').value = activeVeh?.defaultGrade || 'E10 Unleaded';
+    document.getElementById('in-full').value = 'true';
+
+    document.getElementById('form-heading').textContent = 'Log Fill-Up';
+    document.getElementById('btn-save-log').textContent = 'Save Fuel Entry';
+    document.getElementById('btn-cancel-edit').style.display = 'none';
+    previewMetrics();
+  }
+
+  function deleteLog(id) {
+    if (editingId === id) cancelEdit();
+    logs = logs.filter(l => l.id !== id);
+    persist();
+    renderAll();
+  }
+
+  function persist() {
+    localStorage.setItem('fuel_vehicles', JSON.stringify(vehicles));
+    localStorage.setItem('fuel_logs', JSON.stringify(logs));
+    pushToGist();
+  }
+
+  /* ---------- RENDERING ---------- */
+  function renderLogRow(item, showVehName = false) {
+    const veh = vehicles.find(v => v.id === item.vehicleId);
+    const ppl = item.litres > 0 ? (item.cost / item.litres).toFixed(3) : '0.000';
+    const mpgBadge = item.mpg !== null ? `<span class="badge mpg">${item.mpg.toFixed(1)} MPG</span>` : '';
+    const ppmBadge = item.costPerMile !== null ? `<span class="badge ppm">${(item.costPerMile * 100).toFixed(1)}p/mi</span>` : '';
+    const gradeBadge = item.grade ? `<span class="badge grade">${item.grade}</span>` : '';
+    const vehBadge = showVehName && veh ? `<span class="badge">${veh.name}</span>` : '';
+
+    return `
+      <div class="log-item">
+        <div>
+          <div><strong>${item.location}</strong> ${vehBadge}${gradeBadge}${mpgBadge}${ppmBadge}</div>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:3px;">
+            ${item.date} • ${item.litres.toFixed(2)} L @ £${ppl}/L
+          </div>
+          <div style="font-size:0.76rem;color:var(--muted);margin-top:2px;">
+            Odo: ${item.odo ? item.odo.toLocaleString() + ' mi' : '—'} ${item.milesDriven !== null ? `(+${item.milesDriven.toFixed(1)} mi)` : ''}
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-weight:700;">£${item.cost.toFixed(2)}</div>
+          <div style="margin-top:4px;display:flex;gap:4px;justify-content:flex-end;">
+            <button class="icon-btn" onclick="editLog(${item.id})">✎</button>
+            <button class="danger" onclick="deleteLog(${item.id})">✕</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderAll() {
+    const activeVeh = vehicles.find(v => v.id === activeVehicleId) || vehicles[0];
+    activeVehicleId = activeVeh.id;
+
+    // Top vehicle sheet switcher
+    const bar = document.getElementById('vehicle-bar');
+    bar.innerHTML = vehicles.map(v => `
+      <button class="veh-pill ${v.id === activeVehicleId ? 'active' : ''}" onclick="selectVehicle('${v.id}')">
+        🚗 ${v.name}
+      </button>`).join('') + `<button class="veh-pill add-btn" onclick="promptAddVehicle()">➕ Add Vehicle</button>`;
+
+    const enrichedActive = computeVehicleLogs(activeVehicleId);
+    const latestOdo = enrichedActive.find(x => x.odo > 0)?.odo || 0;
+
+    document.getElementById('header-badge').textContent = `${enrichedActive.length} entries (${activeVeh.name})`;
+    document.getElementById('recent-heading').textContent = `Recent Fill-Ups — ${activeVeh.name}`;
+    document.getElementById('dash-veh-title').textContent = `${activeVeh.name} — Totals`;
+    document.getElementById('dash-rem-title').textContent = `${activeVeh.name} — MOT, Tax & Service`;
+
+    // Due date alert banner across all vehicles
+    const alerts = [];
+    let hasOverdue = false;
+    vehicles.forEach(v => {
+      [['MOT', v.motDue], ['Tax', v.taxDue], ['Service', v.serviceDue]].forEach(([label, dt]) => {
+        const st = getReminderStatus(dt);
+        if (st.days !== null && st.days <= 30) {
+          if (st.days <= 0) hasOverdue = true;
+          alerts.push(`<strong>${v.name}</strong> ${label}: ${st.label}`);
+        }
+      });
+      if (v.serviceOdo) {
+        const vLatestOdo = computeVehicleLogs(v.id).find(x => x.odo > 0)?.odo || 0;
+        const milesLeft = v.serviceOdo - vLatestOdo;
+        if (vLatestOdo > 0 && milesLeft <= 1000) {
+          if (milesLeft <= 0) hasOverdue = true;
+          alerts.push(`<strong>${v.name}</strong> Service: ${milesLeft <= 0 ? 'Overdue by ' + Math.abs(milesLeft) + ' mi' : 'In ' + milesLeft + ' mi'}`);
+        }
+      }
+    });
+
+    const banner = document.getElementById('due-alert-banner');
+    if (alerts.length) {
+      banner.style.display = 'block';
+      banner.className = 'alert-banner' + (hasOverdue ? '' : ' warn-mode');
+      banner.innerHTML = '⚠️ <strong>Upcoming / Due:</strong> ' + alerts.join(' • ');
+    } else {
+      banner.style.display = 'none';
+    }
+
+    // Reminder status boxes on Summary tab
+    const motSt = getReminderStatus(activeVeh.motDue);
+    const taxSt = getReminderStatus(activeVeh.taxDue);
+    const srvSt = getReminderStatus(activeVeh.serviceDue);
+    let srvSub = srvSt.label;
+    if (activeVeh.serviceOdo) {
+      const remMi = activeVeh.serviceOdo - latestOdo;
+      srvSub += latestOdo > 0 ? ` (${remMi > 0 ? remMi + ' mi left' : 'Overdue'})` : ` (@ ${activeVeh.serviceOdo} mi)`;
+    }
+
+    document.getElementById('reminder-boxes').innerHTML = `
+      <div class="stat-box" onclick="editVehicle('${activeVeh.id}')" style="cursor:pointer;">
+        <div class="stat-label">MOT Due</div>
+        <div class="stat-val ${motSt.cls}" style="font-size:0.92rem;">${motSt.label}</div>
+      </div>
+      <div class="stat-box" onclick="editVehicle('${activeVeh.id}')" style="cursor:pointer;">
+        <div class="stat-label">Road Tax</div>
+        <div class="stat-val ${taxSt.cls}" style="font-size:0.92rem;">${taxSt.label}</div>
+      </div>
+      <div class="stat-box" onclick="editVehicle('${activeVeh.id}')" style="cursor:pointer;">
+        <div class="stat-label">Service</div>
+        <div class="stat-val ${srvSt.cls}" style="font-size:0.92rem;">${srvSub}</div>
+      </div>`;
+
+    document.getElementById('recent-list').innerHTML = enrichedActive.slice(0, 20).map(x => renderLogRow(x, false)).join('')
+      || '<p style="color:var(--muted);font-size:0.85rem;">No fill-ups logged for this vehicle yet.</p>';
+
+    // Active vehicle summary stats
+    const stats = calcStats(enrichedActive);
+    document.getElementById('stat-litres').textContent = `${stats.litres.toFixed(1)} L`;
+    document.getElementById('stat-cost').textContent = `£${stats.cost.toFixed(2)}`;
+    document.getElementById('stat-mpg').textContent = stats.mpg > 0 ? `${stats.mpg.toFixed(1)} MPG` : '—';
+    document.getElementById('stat-ppm').textContent = stats.ppm > 0 ? `${stats.ppm.toFixed(1)}p` : '—';
+    document.getElementById('stat-miles').textContent = `${stats.miles.toFixed(0)} mi`;
+    document.getElementById('stat-ppl').textContent = stats.litres > 0 ? `£${(stats.cost / stats.litres).toFixed(3)}` : '£0.000';
+
+    // Fleet comparison table
+    document.getElementById('fleet-table').innerHTML = vehicles.map(v => {
+      const s = calcStats(computeVehicleLogs(v.id));
+      return `
+        <tr>
+          <td><strong>${v.name}</strong></td>
+          <td>${s.miles.toFixed(0)}</td>
+          <td>£${s.cost.toFixed(2)}</td>
+          <td>${s.mpg > 0 ? s.mpg.toFixed(1) : '—'}</td>
+          <td>${s.ppm > 0 ? s.ppm.toFixed(1) + 'p' : '—'}</td>
+        </tr>`;
+    }).join('');
+
+    // Query dropdown options
+    const qVehSel = document.getElementById('q-veh');
+    const prevQVeh = qVehSel.value;
+    qVehSel.innerHTML = `<option value="ALL">All Vehicles</option>` +
+      vehicles.map(v => `<option value="${v.id}">${v.name}</option>`).join('');
+    if (prevQVeh && (prevQVeh === 'ALL' || vehicles.some(v => v.id === prevQVeh))) {
+      qVehSel.value = prevQVeh;
+    } else {
+      qVehSel.value = activeVehicleId;
+    }
+
+    // Vehicle manager list
+    document.getElementById('vehicle-manage-list').innerHTML = vehicles.map(v => {
+      const count = logs.filter(l => l.vehicleId === v.id).length;
+      const meta = [
+        v.defaultGrade || 'E10',
+        v.motDue ? `MOT: ${v.motDue}` : '',
+        v.taxDue ? `Tax: ${v.taxDue}` : '',
+        v.serviceDue ? `Srv: ${v.serviceDue}` : ''
+      ].filter(Boolean).join(' • ');
+      return `
+        <div class="log-item">
+          <div>
+            <strong>${v.name}</strong> <span class="badge">${count} logs</span>
+            <div style="font-size:0.78rem;color:var(--muted);margin-top:3px;">${meta}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="icon-btn" onclick="editVehicle('${v.id}')">✎</button>
+            <button class="danger" onclick="deleteVehicle('${v.id}')">✕</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    previewMetrics();
+    runQuery();
+  }
+
+  function calcStats(enrichedList) {
+    let litres = 0, cost = 0, miles = 0, mpgLitres = 0, mpgCost = 0;
+    enrichedList.forEach(x => {
+      litres += x.litres;
+      cost += x.cost;
+      if (x.milesDriven !== null && x.milesDriven > 0) {
+        miles += x.milesDriven;
+        mpgLitres += x.litres;
+        mpgCost += x.cost;
+      }
+    });
+    const mpg = (miles > 0 && mpgLitres > 0) ? (miles / (mpgLitres / LITRES_PER_UK_GALLON)) : 0;
+    const ppm = (miles > 0 && mpgCost > 0) ? ((mpgCost / miles) * 100) : 0;
+    return { litres, cost, miles, mpg, ppm };
+  }
+
+  /* ---------- QUERY & INTERROGATION ---------- */
+  function applyPreset(type) {
+    resetQuery(false);
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+
+    if (type === 'this-month') {
+      const y = now.getFullYear(), m = now.getMonth() + 1;
+      document.getElementById('q-from').value = iso(y, m, 1);
+      document.getElementById('q-to').value = iso(y, m, new Date(y, m, 0).getDate());
+    } else if (type === 'last-month') {
+      const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const y = prev.getFullYear(), m = prev.getMonth() + 1;
+      document.getElementById('q-from').value = iso(y, m, 1);
+      document.getElementById('q-to').value = iso(y, m, new Date(y, m, 0).getDate());
+    } else if (type === 'tax-year') {
+      const y = now.getFullYear();
+      const startYear = (now.getMonth() > 3 || (now.getMonth() === 3 && now.getDate() >= 6)) ? y : y - 1;
+      document.getElementById('q-from').value = iso(startYear, 4, 6);
+      document.getElementById('q-to').value = iso(startYear + 1, 4, 5);
+    }
+    runQuery();
+  }
+
+  function runQuery() {
+    const qVeh = document.getElementById('q-veh')?.value || 'ALL';
+    const qGrade = document.getElementById('q-grade')?.value || '';
+    const qText = (document.getElementById('q-text')?.value || '').toLowerCase().trim();
+    const qFrom = document.getElementById('q-from')?.value || '';
+    const qTo = document.getElementById('q-to')?.value || '';
+
+    const allEnriched = vehicles.flatMap(v => computeVehicleLogs(v.id))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+
+    filteredLogs = allEnriched.filter(x => {
+      if (qVeh !== 'ALL' && x.vehicleId !== qVeh) return false;
+      if (qGrade && x.grade !== qGrade) return false;
+      if (qFrom && x.date < qFrom) return false;
+      if (qTo && x.date > qTo) return false;
+      if (qText) {
+        const hay = `${x.location} ${x.date} ${x.odo} ${x.grade || ''}`.toLowerCase();
+        if (!hay.includes(qText)) return false;
+      }
+      return true;
+    });
+
+    const s = calcStats(filteredLogs);
+    document.getElementById('q-count').textContent = filteredLogs.length;
+    document.getElementById('q-litres').textContent = `${s.litres.toFixed(1)} L`;
+    document.getElementById('q-cost').textContent = `£${s.cost.toFixed(2)}`;
+    document.getElementById('q-mpg').textContent = s.mpg > 0 ? `${s.mpg.toFixed(1)} MPG` : '—';
+    document.getElementById('q-ppm').textContent = s.ppm > 0 ? `${s.ppm.toFixed(1)}p` : '—';
+
+    document.getElementById('q-results').innerHTML = filteredLogs.map(x => renderLogRow(x, qVeh === 'ALL')).join('')
+      || '<p style="color:var(--muted);font-size:0.85rem;">No matching fill-ups found.</p>';
+  }
+
+  function resetQuery(trigger = true) {
+    document.getElementById('q-grade').value = '';
+    document.getElementById('q-text').value = '';
+    document.getElementById('q-from').value = '';
+    document.getElementById('q-to').value = '';
+    if (trigger) runQuery();
+  }
+
+  /* ---------- CSV IMPORT / EXPORT ---------- */
+  function buildCSVContent(enrichedRows, includeVehicleCol = false) {
+    const baseHeader = 'Date,Location,Quantity of Fuel (l),Cost (£),Mileage,Miles Driven,MPG,Cost per Mile,Fuel Grade';
+    const header = (includeVehicleCol ? 'Vehicle,' + baseHeader : baseHeader) + '\n';
+
+    const rows = enrichedRows.slice().reverse().map(r => {
+      const veh = vehicles.find(v => v.id === r.vehicleId)?.name || '';
+      const baseCols = [
+        r.date,
+        `"${r.location || ''}"`,
+        r.litres || '',
+        r.cost ? r.cost.toFixed(2) : '',
+        r.odo || '',
+        r.milesDriven !== null ? r.milesDriven.toFixed(1) : '',
+        r.mpg !== null ? r.mpg.toFixed(2) : '',
+        r.costPerMile !== null ? r.costPerMile.toFixed(3) : '',
+        `"${r.grade || ''}"`
+      ];
+      return (includeVehicleCol ? [`"${veh}"`, ...baseCols] : baseCols).join(',');
+    }).join('\n');
+
+    return header + rows;
+  }
+
+  function downloadBlob(csvText, filename) {
+    const blob = new Blob([csvText], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+
+  function exportActiveVehicleCSV() {
+    const veh = vehicles.find(v => v.id === activeVehicleId);
+    const rows = computeVehicleLogs(activeVehicleId);
+    downloadBlob(buildCSVContent(rows, false), `${veh.name.toLowerCase().replace(/\s+/g, '-')}-fuel-${new Date().toISOString().slice(0,10)}.csv`);
+  }
+
+  function exportAllVehiclesCSV() {
+    const rows = vehicles.flatMap(v => computeVehicleLogs(v.id));
+    downloadBlob(buildCSVContent(rows, true), `all-vehicles-fuel-${new Date().toISOString().slice(0,10)}.csv`);
+  }
+
+  function exportFilteredCSV() {
+    if (!filteredLogs.length) return alert('No matching rows to export.');
+    downloadBlob(buildCSVContent(filteredLogs, true), `filtered-fuel-${new Date().toISOString().slice(0,10)}.csv`);
+  }
+
+  function normalizeDate(raw) {
+    const s = (raw || '').trim();
+    const ukMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (ukMatch) return `${ukMatch[3]}-${ukMatch[2].padStart(2, '0')}-${ukMatch[1].padStart(2, '0')}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    return null;
+  }
+
+  function importCSV() {
+    const file = document.getElementById('csv-file').files[0];
+    if (!file) return alert('Select a CSV file first.');
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const text = e.target.result.replace(/^\uFEFF/, '');
+      const lines = text.split(/\r?\n/);
+
+      const headerIdx = lines.findIndex(l => l.toLowerCase().includes('date,location,quantity of fuel'));
+      if (headerIdx === -1) return alert('Could not find "Date,Location,Quantity of Fuel (l)..." header row.');
+
+      const activeVeh = vehicles.find(v => v.id === activeVehicleId);
+      let imported = 0;
+
+      for (let i = headerIdx + 1; i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        const cols = lines[i].split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+        const isoDate = normalizeDate(cols[0]);
+        if (!isoDate) continue;
+
+        const clean = (idx) => (cols[idx] || '').replace(/^"|"$/g, '').trim();
+        const num = (idx) => parseFloat(clean(idx).replace(/[^0-9.-]/g, '')) || 0;
+
+        const litres = num(2);
+        const cost = num(3);
+        const odo = num(4);
+        const grade = clean(8) || activeVeh?.defaultGrade || 'E10 Unleaded';
+
+        if (litres === 0 && cost === 0 && odo === 0) continue;
+
+        logs.push({
+          id: Date.now() + i,
+          vehicleId: activeVehicleId,
+          date: isoDate,
+          location: clean(1) || 'Unknown',
+          litres,
+          cost,
+          odo,
+          grade,
+          full: true
+        });
+        imported++;
+      }
+
+      persist();
+      renderAll();
+      alert(`Imported ${imported} rows into ${activeVeh.name}!`);
+    };
+    reader.readAsText(file);
+  }
+
+  /* ---------- GITHUB GIST SYNC ---------- */
+  function setSyncStatus(shortText, detailText, isError = false) {
+    const badge = document.getElementById('sync-badge');
+    const detail = document.getElementById('sync-status-detail');
+    badge.textContent = shortText;
+    badge.style.color = isError ? 'var(--danger)' : 'var(--green)';
+    if (detail && detailText) {
+      detail.textContent = detailText;
+      detail.style.color = isError ? 'var(--danger)' : 'var(--muted)';
+    }
+  }
+
+  function saveSyncSettings() {
+    const gistId = document.getElementById('sync-gist-id').value.trim();
+    const token = document.getElementById('sync-token').value.trim();
+    localStorage.setItem('fuel_gist_id', gistId);
+    localStorage.setItem('fuel_github_token', token);
+    if (gistId && token) pullFromGist();
+    else setSyncStatus('Local only', 'Sync disabled.');
+  }
+
+  async function pullFromGist() {
+    const gistId = (localStorage.getItem('fuel_gist_id') || '').trim();
+    const token = (localStorage.getItem('fuel_github_token') || '').trim();
+    if (!gistId || !token) return;
+
+    setSyncStatus('⏳ Pulling...', 'Fetching latest fuel data from GitHub Gist...');
+    try {
+      const res = await fetch(`${GIST_API_BASE}/${gistId}`, {
+        cache: 'no-store',
+        headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const gist = await res.json();
+      const fileObj = gist.files[GIST_FILENAME] || Object.values(gist.files)[0];
+      if (fileObj && fileObj.content) {
+        const parsed = JSON.parse(fileObj.content);
+        if (Array.isArray(parsed.vehicles) && parsed.vehicles.length) vehicles = parsed.vehicles;
+        if (Array.isArray(parsed.logs)) logs = parsed.logs;
+        localStorage.setItem('fuel_vehicles', JSON.stringify(vehicles));
+        localStorage.setItem('fuel_logs', JSON.stringify(logs));
+        renderAll();
+        setSyncStatus('☁️ Synced', `Last pulled at ${new Date().toLocaleTimeString()}`);
+      }
+    } catch (err) {
+      setSyncStatus('⚠️ Sync error', `Pull failed: ${err.message}`, true);
+    }
+  }
+
+  async function pushToGist() {
+    const gistId = (localStorage.getItem('fuel_gist_id') || '').trim();
+    const token = (localStorage.getItem('fuel_github_token') || '').trim();
+    if (!gistId || !token) return;
+
+    const targetUrl = ['https', '://', 'api.', 'github', '.com', '/gists/', gistId].join('');
+    setSyncStatus('⏳ Saving...', 'Syncing to GitHub Gist...');
+    try {
+      const res = await fetch(targetUrl, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': 'token ' + token,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          files: {
+            [GIST_FILENAME]: {
+              content: JSON.stringify({ updatedAt: new Date().toISOString(), vehicles, logs }, null, 2)
+            }
+          }
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setSyncStatus('☁️ Synced', `Last saved at ${new Date().toLocaleTimeString()}`);
+    } catch (err) {
+      setSyncStatus('⚠️ Error', `Sync failed: ${err.message}`, true);
+    }
+  }
+
+  function switchTab(name, btn) {
+    document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('.bottom-nav button').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    if (btn) btn.classList.add('active');
+    renderAll();
+  }
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pullFromGist();
+  });
+
+  // Set initial fuel grade to match active vehicle
+  const initVeh = vehicles.find(v => v.id === activeVehicleId);
+  if (initVeh && initVeh.defaultGrade) {
+    document.getElementById('in-grade').value = initVeh.defaultGrade;
+  }
+
+  renderAll();
+  pullFromGist();
+</script>
+</body>
+</html>
